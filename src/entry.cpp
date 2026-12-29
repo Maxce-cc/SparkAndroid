@@ -20,6 +20,10 @@ FnEglSwapBuffers g_orig_egl_swap = nullptr;
 bool g_imgui_ready = false;
 
 EGLBoolean hooked_egl_swap_buffers(EGLDisplay dpy, EGLSurface surface) {
+    if (eglGetCurrentContext() == EGL_NO_CONTEXT || surface != eglGetCurrentSurface(EGL_DRAW)) {
+        return g_orig_egl_swap(dpy, surface);
+    }
+
     EGLint width = 0, height = 0;
     eglQuerySurface(dpy, surface, EGL_WIDTH, &width);
     eglQuerySurface(dpy, surface, EGL_HEIGHT, &height);
@@ -34,7 +38,11 @@ EGLBoolean hooked_egl_swap_buffers(EGLDisplay dpy, EGLSurface surface) {
             spark::theme::SparkTheme::shared().apply_imgui_style();
             ImGui_ImplOpenGL3_Init("#version 300 es");
             g_imgui_ready = true;
+            spark::console::SparkConsole::shared().info("[Spark] ImGui GLES3 initialized");
         }
+
+        GLint prev_prog = 0;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &prev_prog);
 
         ImGuiIO& io = ImGui::GetIO();
         io.DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
@@ -46,6 +54,8 @@ EGLBoolean hooked_egl_swap_buffers(EGLDisplay dpy, EGLSurface surface) {
 
         ImGui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
+        glUseProgram(prev_prog);
     }
 
     return g_orig_egl_swap(dpy, surface);
