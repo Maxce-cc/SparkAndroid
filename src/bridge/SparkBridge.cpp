@@ -105,7 +105,8 @@ void SparkBridge::attach_thread() {
     status_text_ = "Attaching";
     console::SparkConsole::shared().info("[Spark] Found libroblox.so base");
 
-    install_print_hook();
+    // Note: android_dump::print (0x1FBD1E0) in 2.750.2046 points inside nativeSetDefaultAppPolicyFile
+    // with non-printf args (x1=0x3d), so skip hooking until matched to 2.750.2046.
 
     // Wait for TaskScheduler singleton to be initialized by Roblox
     for (int i = 0; i < 60; ++i) {
