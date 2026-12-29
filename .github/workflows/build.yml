@@ -1,0 +1,70 @@
+name: Build Spark Android (arm64-v8a)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'Optional direct URL to Roblox.apk to inject libspark.so'
+        required: false
+        default: ''
+
+jobs:
+  build-spark-android:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: build-spark-android-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r26d
+
+      - name: Fetch Dependencies (ImGui, Luau, Dobby)
+        run: |
+          mkdir -p third_party
+          git clone --depth 1 https://github.com/ocornut/imgui.git third_party/imgui
+          git clone --depth 1 https://github.com/luau-lang/luau.git third_party/luau
+          git clone --depth 1 https://github.com/jmpews/Dobby.git third_party/Dobby
+
+      - name: Configure & Build libspark.so (arm64-v8a)
+        run: |
+          cmake -B build \
+            -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup-ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j$(nproc)
+          ls -lh build/libspark.so
+
+      - name: Optional APK Injection & Auto-Sign
+        if: ${{ github.event.inputs.apk_url != '' }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y python3-pip unzip zip openjdk-17-jdk-headless
+          pip3 install lief
+          chmod +x scripts/inject_apk.sh
+          curl -L "${{ github.event.inputs.apk_url }}" -o build/input.apk
+          ./scripts/inject_apk.sh build/input.apk build/libspark.so build/Spark-unsigned.apk
+
+          BUILD_TOOLS=$(ls -d ${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/* | sort -V | tail -n 1)
+          keytool -genkey -v -keystore build/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Spark,O=Spark,C=US"
+          "$BUILD_TOOLS/zipalign" -p -f 4 build/Spark-unsigned.apk build/Spark-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks build/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --out build/Spark-signed.apk build/Spark-aligned.apk
+
+      - name: Upload Spark Android Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spark-Android-arm64
+          path: |
+            build/libspark.so
+            build/Spark-signed.apk
+            build/Spark-unsigned.apk
+          if-no-files-found: warn
