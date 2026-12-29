@@ -6,7 +6,7 @@
 
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
-#include <dobby.h>
+#include <And64InlineHook.hpp>
 #include <dlfcn.h>
 #include <imgui.h>
 #include <imgui_impl_android.h>
@@ -58,8 +58,8 @@ void install_egl_hook() {
         if (lib_egl) egl_sym = dlsym(lib_egl, "eglSwapBuffers");
     }
     if (egl_sym) {
-        DobbyHook(egl_sym, reinterpret_cast<dobby_dummy_func_t>(hooked_egl_swap_buffers),
-                  reinterpret_cast<dobby_dummy_func_t*>(&g_orig_egl_swap));
+        A64HookFunction(egl_sym, reinterpret_cast<void*>(hooked_egl_swap_buffers),
+                        reinterpret_cast<void**>(&g_orig_egl_swap));
         spark::console::SparkConsole::shared().info("[Spark] eglSwapBuffers hooked");
     } else {
         spark::console::SparkConsole::shared().error("[Spark] Failed to resolve eglSwapBuffers");

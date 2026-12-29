@@ -28,12 +28,12 @@ jobs:
         with:
           ndk-version: r26d
 
-      - name: Fetch Dependencies (ImGui, Luau, Dobby)
+      - name: Fetch Dependencies (ImGui, Luau, And64InlineHook)
         run: |
           mkdir -p third_party
           git clone --depth 1 https://github.com/ocornut/imgui.git third_party/imgui
           git clone --depth 1 https://github.com/luau-lang/luau.git third_party/luau
-          git clone --depth 1 https://github.com/jmpews/Dobby.git third_party/Dobby
+          git clone --depth 1 https://github.com/Rprop/And64InlineHook.git third_party/And64InlineHook
 
       - name: Configure & Build libspark.so (arm64-v8a)
         run: |

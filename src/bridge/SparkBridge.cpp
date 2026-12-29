@@ -5,7 +5,7 @@
 
 #include <Luau/Compiler.h>
 #include <Luau/BytecodeBuilder.h>
-#include <dobby.h>
+#include <And64InlineHook.hpp>
 
 #include <chrono>
 #include <cstring>
@@ -127,10 +127,8 @@ void SparkBridge::attach_thread() {
 
 void SparkBridge::install_print_hook() {
     void* print_addr = reinterpret_cast<void*>(roblox_base_ + android_dump::print);
-    if (DobbyHook(print_addr, reinterpret_cast<dobby_dummy_func_t>(hooked_print),
-                  reinterpret_cast<dobby_dummy_func_t*>(&g_orig_print)) == 0) {
-        console::SparkConsole::shared().info("[Spark] Hooked RBX::Print -> SparkConsole");
-    }
+    A64HookFunction(print_addr, reinterpret_cast<void*>(hooked_print), reinterpret_cast<void**>(&g_orig_print));
+    console::SparkConsole::shared().info("[Spark] Hooked RBX::Print -> SparkConsole");
 }
 
 bool SparkBridge::execute_script(const std::string& source, const std::string& chunk_name) {
